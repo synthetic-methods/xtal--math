@@ -15,7 +15,7 @@ namespace xtal::atom::math::_test
 static_assert(xtd::trivially_destructible <phason_t<float[2]>>);
 static_assert(xtd::trivially_copyable     <phason_t<float[2]>>);
 static_assert(xtd::trivially_movable      <phason_t<float[2]>>);
-//atic_assert(                     atomic_q<phason_t<float[2]>>);
+//atic_assert(                xtd::trivial<phason_t<float[2]>>);
 
 
 ////////////////////////////////////////////////////////////////////////////////

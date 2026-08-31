@@ -15,7 +15,7 @@ namespace xtal::atom::math::fourier::_test
 static_assert(xtd::trivially_destructible <serial_t<float[2]>>);
 static_assert(xtd::trivially_copyable     <serial_t<float[2]>>);
 static_assert(xtd::trivially_movable      <serial_t<float[2]>>);
-//atic_assert(                     atomic_q<serial_t<float[2]>>);
+//atic_assert(                xtd::trivial<serial_t<float[2]>>);
 
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -1,7 +1,7 @@
 #pragma once
 #include "./any.hh"
 
-#include "../occur/dent.hh"
+#include "../flow/dent.hh"
 #include "../atom/phason.hh"
 
 
@@ -42,7 +42,7 @@ struct phasor<A, As...>
 	,	cell::_detail::refer_implicit_conversion  <U_phason>
 	,	cell::_detail::refer_equality             <U_phason>
 	,	cell::_detail::refer_multiplicative_group <U_phason>
-	,	typename occur::math::dent_s<U_phason>::template attach<>
+	,	typename flow::math::dent_s<U_phason>::template attach<>
 	,	As...
 	>;
 	using superkind = bond::compose<bond::tag<phasor>
@@ -65,7 +65,7 @@ struct phasor<A, As...>
 		using S_::head;
 
 	//	NOTE: Defined in-case `refine_head` is bypassed...
-		XTAL_FN0_(go) (XTAL_VAL_(return,inline,explicit) operator U_,
+		XTAL_FN4_(that) (S_, XTAL_VAL_(return,inline,explicit) operator U_,
 			[] (auto &&that) XTAL_0FN_(to) (XTAL_REF_(that).head()))
 
 		XTAL_VAL_(return,inline,set)
@@ -124,6 +124,14 @@ struct phasor<A, As...>
 				return egress(ingress());
 			}
 		}
+		template <auto ...Ns> requires (0 == sizeof...(Ns))
+		XTAL_VAL_(return,inline,let)
+		method() const
+		noexcept -> decltype(auto)
+		{
+			return const_cast<subtype &>(*this).
+				template method<Ns...>();
+		}
 	//	/*!
 	//	\brief   Evaluation by (possibly dented) replacement then succession.
 	//	*/
@@ -151,6 +159,14 @@ struct phasor<A, As...>
 			auto &u_phi = head();
 			u_phi[1] = U_phason::devalue_f(omega); return ++u_phi;
 		}
+		template <int N_root=1>
+		XTAL_VAL_(return,inline,let)
+		method(revalue_type omega) const
+		noexcept -> auto
+		{
+			return const_cast<subtype &>(*this).
+				template method<N_root>(XTAL_MOV_(omega));
+		}
 		/*!
 		\returns The current differential after scaling the incoming `phi` by `co`.
 		*/
@@ -158,22 +174,21 @@ struct phasor<A, As...>
 		XTAL_VAL_(return,inline,let)
 		//\
 		method(U_phason phi, revalue_type co)
-		method(atom::math::phason_q auto phi, revalue_type co)
+		method(atom::math::phason_q auto phi, revalue_type omega)
 		noexcept -> auto
 		//	requires same_q<U_phason, typename S_::template head_t<ordinal_constant_t<1>>>
 		{
-		//	TODO: Use `stash`ed `head`.
+		//	TODO: Use `memorized` `head`.
 			auto &u_phi = head();
-			phi *= co; u_phi[1] = phi[1]; return ++u_phi;
+			phi *= omega; u_phi[1] = phi[1]; return ++u_phi;
 		}
-
-		template <auto ...Ns>
+		template <int N_root=1>
 		XTAL_VAL_(return,inline,let)
-		method(auto &&...oo) const
-		noexcept -> decltype(auto)
+		method(atom::math::phason_q auto phi, revalue_type omega) const
+		noexcept -> auto
 		{
 			return const_cast<subtype &>(*this).
-				template method<Ns...>(XTAL_REF_(oo)...);
+				template method<N_root>(XTAL_MOV_(phi), XTAL_MOV_(omega));
 		}
 
 	protected:
@@ -266,7 +281,7 @@ struct phasor<A, As...>
 		}
 
 	//	NOTE:	Defined in-case `refine_head` is bypassed...
-		XTAL_FN0_(go) (XTAL_VAL_(return,inline,implicit)
+		XTAL_FN4_(that) (S_, XTAL_VAL_(return,inline,implicit)
 			operator U_, [] XTAL_1FN_(dot) (head()))
 
 	};
