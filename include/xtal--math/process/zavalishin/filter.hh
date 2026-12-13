@@ -72,14 +72,14 @@ struct filter
 		(1 + 2 r s + s^2)*(1 + s)^(ord - 2) (* 2 <= ord *)
 		```
 		*/
-		template <int N_ord, int N_ind, int N_dex=1> requires (0 == N_ord)
+		template <int N_ord, int N_top, int N_ind, int N_dex=1> requires in_v<N_top, N_top&1> and in_v<N_ord, 0>
 		XTAL_VAL_(inline,set)
 		f_consort()
 		noexcept -> int
 		{
 			return 0;
 		}
-		template <int N_ord, int N_ind, int N_dex=1> requires (1 <= N_ord)
+		template <int N_ord, int N_top, int N_ind, int N_dex=1> requires in_v<N_top, N_top&1> and un_v<N_ord, 0>
 		XTAL_VAL_(inline,set)
 		f_consort()
 		noexcept -> int
@@ -124,7 +124,7 @@ struct filter
 	protected:// OPERATE
 		using S_::self;
 
-		template <int N_ord=M_ord, auto ...Ns> requires (0 == N_ord)
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (0 == N_ord)
 		XTAL_VAL_(inline,let)
 		method_impl(auto &&x
 		,	auto &&...
@@ -133,7 +133,7 @@ struct filter
 		{
 			return {XTAL_REF_(x)};
 		}
-		template <int N_ord=M_ord, auto ...Ns> requires (1 <= N_ord)
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (1 <= N_ord)
 		XTAL_VAL_(inline,let)
 		method_impl(auto &&x
 		,	unstruct_t<decltype(x)> u_warp
@@ -221,7 +221,7 @@ struct filter
 		}
 
 	public:// OPERATE
-		template <int N_ord=M_ord, auto ...Ns>
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns>
 		XTAL_VAL_(inline,let)
 		method(auto const &x
 		,	atom::math::dot_q auto &&o
@@ -230,10 +230,10 @@ struct filter
 		noexcept -> decltype(auto)
 		{
 			return XTAL_REF_(o)*
-				method<N_ord, Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
+				method<N_ord, N_top, Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
 		}
 
-		template <int N_ord=M_ord, auto ...Ns>
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns>
 		XTAL_VAL_(inline,let)
 		method(auto const &x
 		,	unstruct_t<decltype(x)> u_warp
@@ -243,11 +243,11 @@ struct filter
 		noexcept -> decltype(auto)
 		requires in_v<N_ord + 0, XTAL_ALL_(coeffs)::size()>
 		{
-			return method_impl<N_ord, Ns...>(XTAL_REF_(x),
+			return method_impl<N_ord, N_top, Ns...>(XTAL_REF_(x),
 				u_warp, XTAL_REF_(coeffs), XTAL_REF_(oo)...);
 		}
 
-		template <int N_ord=M_ord, auto ...Ns>
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns>
 		XTAL_VAL_(inline,let)
 		method(auto const &x
 		,	unstruct_t<decltype(x)> u_warp
@@ -263,12 +263,12 @@ struct filter
 			auto recoeffs = coeffs.twin(cardinal_constant_t<N_ord>{});
 			recoeffs *= F{dn};
 			u_warp   *=  (up);
-			return method<N_ord, Ns...>(x, u_warp, XTAL_MOV_(recoeffs), XTAL_REF_(oo)...);
+			return method<N_ord, N_top, Ns...>(x, u_warp, XTAL_MOV_(recoeffs), XTAL_REF_(oo)...);
 		}
 
 	//	TODO: Move some of the specializations into `play`?
 
-		template <int N_ord=M_ord, auto ...Ns>
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns>
 		XTAL_VAL_(inline,let)
 		method(auto const &x
 		,	unstruct_t<decltype(x)> u_warp
@@ -277,9 +277,9 @@ struct filter
 		noexcept -> decltype(auto)
 		{
 			using X = XTAL_ALL_(x);
-			return method<N_ord, Ns...>(x, u_warp, XTAL_REF_(coeffs), unstruct_t<X>{one});
+			return method<N_ord, N_top, Ns...>(x, u_warp, XTAL_REF_(coeffs), unstruct_t<X>{one});
 		}
-		template <int N_ord=M_ord, auto ...Ns>
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns>
 		XTAL_VAL_(inline,let)
 		method(auto &&x
 		,	unstruct_t<decltype(x)> u_warp
@@ -290,10 +290,10 @@ struct filter
 		{
 			using X = XTAL_ALL_(x);
 			using U = unstruct_t<X>;
-			return method_impl<N_ord, Ns...>(XTAL_REF_(x), u_warp
+			return method_impl<N_ord, N_top, Ns...>(XTAL_REF_(x), u_warp
 			,	[a=cut_f<+1>(u_damp)]<auto ...I> (bond::seek_in_t<I...>)
 					XTAL_0FN -> atom::couple_t<U[N_ord]> {
-						return {term_f(co_v<N_ord, I, 0>, co_v<N_ord, I, 1>, a)...};
+						return {term_f(co_v<N_ord, N_top, I, 0>, co_v<N_ord, N_top, I, 1>, a)...};
 					}
 				(bond::seek_to_t<N_ord>{})
 			,	XTAL_REF_(oo)...
@@ -389,13 +389,15 @@ struct occurrence<process::math::zavalishin::filter<_s...>>
 	public:
 		using S_::S_;
 
-		using  gain_parameter  = occur::inferred_t<_s..., union GAIN, V_>;
-		using  damp_parameter  = occur::inferred_t<_s..., union DAMP, V_>;
+		using     gain_parameter = occur::  inferred_t<_s..., union GAIN, V_>;
+		using     damp_parameter = occur::  inferred_t<_s..., union DAMP, V_>;
+		using topology_attribute = occur::reinferred_t<_s..., union TOPOLOGY, bond::seek_in_t<0, 1>>;
 
 		template <extent_type N_mask=1>
 		struct dispatch : bond::compose<void
-		,	typename T_::order_attribute::template dispatch<N_mask>
-		,	typename S_::                 template dispatch<N_mask>
+		,	typename T_::    order_attribute::template dispatch<N_mask>
+		,	typename T_:: topology_attribute::template dispatch<N_mask>
+		,	typename S_::                     template dispatch<N_mask>
 		>	{};
 
 	};
