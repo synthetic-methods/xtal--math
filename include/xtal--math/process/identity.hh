@@ -45,10 +45,12 @@ struct identity
 		method(auto &&x, auto &&...oo) const
 		noexcept -> auto
 		{
+			using X = XTAL_ALL_(x);
 			XTAL_IF0
-			XTAL_0IF (M_car >= -0) {return XTAL_REF_(x);}
-			XTAL_0IF (M_car == -1) {return XTAL_ALL_(x) {one};}
-			XTAL_0IF (M_car == -2) {return XTAL_ALL_(x) {zero};}
+			XTAL_0IF (M_car ==  1) {return atom::couple_t<X[2]>(XTAL_REF_(x), one);}// {f[x], f'[x]}
+			XTAL_0IF (M_car == -0) {return XTAL_REF_(x)       ;}// f[x]
+			XTAL_0IF (M_car == -1) {return XTAL_ALL_(x) { one};}// f[x]/x
+			XTAL_0IF (M_car == -2) {return XTAL_ALL_(x) {zero};}// f[x]/x - 1
 		}
 
 	public:// CLASS
