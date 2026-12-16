@@ -61,7 +61,7 @@ struct filter
 				using  distortion_type = typename S_::template distortion_t<N_ism, N_car>;
 				return distortion_type{}.template method<Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
 			}
-			XTAL_0IF (N_car ==  1) {return atom::couple_t<X[2]>(XTAL_REF_(x), one);}// {f[x], f'[x]}
+			XTAL_0IF (N_car ==  2) {return atom::couple_t<X[2]>(XTAL_REF_(x), one);}// {f[x], f'[x]}
 			XTAL_0IF (N_car == -0) {return XTAL_REF_(x)       ;}// f[x]
 			XTAL_0IF (N_car == -1) {return XTAL_ALL_(x) {one };}// f[x]/x
 			XTAL_0IF (N_car == -2) {return XTAL_ALL_(x) {zero};}// f[x]/x - 1
@@ -183,70 +183,62 @@ struct filter
 			auto constexpr O_max = N_ord - 1;
 			using X      = XTAL_ALL_(x);
 			using X_fit  = bond::fit<X>;
-			using X_sup  = atom::couple_t<X[M_lim]>;
-			using X_sub  = atom::couple_t<X[O_lim]>;
+			using X_out  = atom::couple_t<X[M_lim]>;
+			using X_sup  = atom::couple_t<X[N_ord + 1]>;
+			using X_sub  = atom::couple_t<X[N_ord + 0]>;
 
 			auto constexpr U_cut_ = cut_e<[] XTAL_1FN_(to) (-X_fit::ratio_f(1, 3))>;
 			auto constexpr X_cut_ = cut_e<[] XTAL_1FN_(to) (-X_fit::diplo_f(0x10))>;
 			auto constexpr X_cut  = cut_f<[] XTAL_1FN_(to) (-X_fit::diplo_f(0x10))>;
 		//	TODO: Using `X_cut_` fails under `clang/RELEASE`.
 
-			auto  memory = S_::template memory<X_sub, X_sub>();
-			auto &states = get<0>(memory);
-			auto &cached = get<1>(memory);
-			X_sup result;
-			
+			auto  memory = S_::template memory<X_sup>();
+			auto &stated = get<0>(memory);
+			X_out valued;
+			X_sub derivs;
+		//	Spanned...
+			auto  states = stated.self(cardinal_constant_t<N_ord>{});
+			auto  values = valued.self(cardinal_constant_t<N_ord>{});
+			at_<N_ord>(valued) = at_<N_ord>(stated);
+
 			U_cut_(u_warp); u_warp *= pade::tangy_f< 1,-1>(u_warp);
 
-			x -= get<0>(states);
-
-		//	Update `result` by iterating `cached`:
+		//	Update `valued`:
 			auto constexpr  K_sat = scheme::math::zavalishin::distorted_q<S_>;
-			auto constexpr  K_max = 3 * K_sat;
-			auto constexpr  K_lim = 1 + K_max;
+			auto constexpr  K_max = K_sat * 2;
+			auto constexpr  K_lim = K_max + 1;
 			bond::seek_to_e<K_lim>([&] (auto const K)
 			XTAL_0FN -> void {
-				X lower = one;
-				X upper =   x;
-				bond::seek_to_e<+O_lim>([&] (auto const O)
+				bond::seek_to_e<0 - N_ord>([&] (auto const O)
 				XTAL_0FN -> void {
-					auto const &coeff = at1<O + 1>(coeffs);
-					auto const &state = at0<O + 1>(states);
-					auto const &inter = at_<O + 0>(cached);
-					auto       &outer = at_<O + 0>(result);
-					outer = X_cut(distort_<+1,-1, Ns...>(inter, oo...)*(u_warp));
-					lower = term_f(coeff, outer, XTAL_MOV_(lower));
-					XTAL_IF0
-					XTAL_0IF (0 == O and O < O_max) upper = term_f(XTAL_MOV_(upper), -state,         lower);
-					XTAL_0IF (1 <= O and O < O_max) upper = term_f(XTAL_MOV_(upper), -state, coeff + outer);
+					auto &&[d0, d1] = distort_<K_sat, 2, Ns...>(at_<O + 1>(valued), oo...);
+					at_<O>(valued) = term_f(at_<O>(stated), u_warp, XTAL_REF_(d0));
+					at_<O>(derivs) =                                XTAL_REF_(d1) ;
 				});
-				get<O_max>(cached) = upper/lower;
-				bond::seek_to_e<-O_max>([&] (auto const O)
+				X upper{x - at_<N_ord>(valued)};
+				X lower{    at_<0    >(coeffs)};
+				bond::seek_to_e<N_ord - 0>([&] (auto const O)
 				XTAL_0FN -> void {
-					auto const &state = at_<O + 1>(states);
-					auto const &inter = at_<O + 1>(cached);
-					auto       &inner = at_<O + 0>(cached);
-					auto       &outer = at_<O + 1>(result);
-					inner = outer = X_cut(term_f(state, inter, XTAL_MOV_(outer)));
+					lower = term_f(at1<O + 1>(coeffs), at_<O>(derivs), u_warp, XTAL_MOV_(lower));
 				});
+				upper -= X_cut(dot_f(coeffs, values));
+				at_<N_ord>(valued) += upper/lower;
 			});
-			{
-				auto const &state = at_<0>(states);
-				auto const &inter = at_<0>(cached);
-				auto       &outer = at_<0>(result);
-				outer = X_cut(term_f(state, inter, XTAL_MOV_(outer)));
-			}
-
-		//	Accumulate `states` and carry distorted `result`:
-			bond::seek_to_e<-N_ord>([&] (auto const I)
+			bond::seek_to_e<0 - N_ord>([&] (auto const O)
 			XTAL_0FN -> void {
-				auto &state = at_<I>(states);
-				auto &value = at_<I>(result);
-				state = -term_f(state, value, -two);
+				auto &&d0 = distort_<K_sat, 0, Ns...>(at_<O + 1>(valued), oo...);
+				at_<O>(valued) = term_f(at_<O>(stated), u_warp, XTAL_REF_(d0));
 			});
 
-		//	result *= coeffs;//TODO: Provide option?
-			return result;
+		//	Accumulate `states`:
+			bond::seek_to_e<N_ord + 0>([&] (auto const O)
+			XTAL_0FN -> void {
+				at_<O>(stated) = -term_f(at_<O>(stated), at_<O>(valued), -two);
+			});
+			at_<N_ord>(stated) = at_<N_ord>(valued);
+
+		//	valued *= coeffs;//TODO: Provide option?
+			return valued;
 		}
 		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (1 <= N_ord) and (0 == N_top)
 		XTAL_VAL_(inline,let)
