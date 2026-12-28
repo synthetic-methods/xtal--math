@@ -40,10 +40,18 @@ struct identity
 		using S_::S_;
 
 	public:// OPERATE
-		template <auto ...>
+		template <auto ...Ns>
+		XTAL_VAL_(inline,let)
+		method(auto &&x, auto &&...oo) const
+		noexcept -> void
+		requires in_q<std::in_place_t, void, decltype(Ns)...>
+		{
+		}
+		template <auto ...Ns>
 		XTAL_VAL_(return,inline,let)
 		method(auto &&x, auto &&...oo) const
 		noexcept -> auto
+		requires un_q<std::in_place_t, void, decltype(Ns)...>
 		{
 			using X = XTAL_ALL_(x);
 			XTAL_IF0
@@ -52,6 +60,7 @@ struct identity
 			XTAL_0IF (M_car == -0) {return XTAL_REF_(x)       ;}// f[x]
 			XTAL_0IF (M_car == -1) {return XTAL_ALL_(x) { one};}// f[x]/x
 			XTAL_0IF (M_car == -2) {return XTAL_ALL_(x) {zero};}// f[x]/x - 1
+			XTAL_0IF (M_car == -3) {return XTAL_ALL_(x) {zero};}// f[x]/x - 1 // #*(2^bend - 1) &
 		}
 
 	public:// CLASS

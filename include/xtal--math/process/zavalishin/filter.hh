@@ -52,19 +52,27 @@ struct filter
 
 		template <int N_ism=0, int N_car=0, auto ...Ns>
 		XTAL_VAL_(return,inline,set)
+		distortion_(auto &&x, auto &&...oo)
+		noexcept -> auto
+		{
+			auto instance = [] XTAL_1FN {
+				if constexpr (scheme::math::zavalishin::distorted_q<S_>) {
+					return typename S_::template distortion_t<N_ism, N_car>{};
+				}
+				else {
+					return                         identity_t<N_ism, N_car>{};
+				}
+			}	();
+			(void) instance.template method<std::in_place, Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
+			return instance;
+		}
+		template <int N_ism=0, int N_car=0, auto ...Ns>
+		XTAL_VAL_(return,inline,set)
 		distort_(auto &&x, auto &&...oo)
 		noexcept -> auto
 		{
-			using X = XTAL_ALL_(x);
-			XTAL_IF0
-			XTAL_0IF (N_ism !=  0 and scheme::math::zavalishin::distorted_q<S_>) {
-				using  distortion_type = typename S_::template distortion_t<N_ism, N_car>;
-				return distortion_type{}.template method<Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
-			}
-			XTAL_0IF (N_car ==  2) {return atom::couple_t<X[2]>(XTAL_REF_(x), one);}// {f[x], f'[x]}
-			XTAL_0IF (N_car == -0) {return XTAL_REF_(x)       ;}// f[x]
-			XTAL_0IF (N_car == -1) {return XTAL_ALL_(x) {one };}// f[x]/x
-			XTAL_0IF (N_car == -2) {return XTAL_ALL_(x) {zero};}// f[x]/x - 1
+			auto instance = distortion_<N_ism, N_car, Ns...>(x, oo...);
+			return instance.template method<Ns...>(XTAL_REF_(x), XTAL_REF_(oo)...);
 		}
 
 		/*!
@@ -85,14 +93,17 @@ struct filter
 			XTAL_TYP_(let) F = fixed<XTAL_ALL_(etc)>;
 			XTAL_TYP_(let) X = typename F::value_type;
 			XTAL_VAL_(let) N =          F::extent();
-			if constexpr (N_ind < 0 or N <= N_ind) {return XTAL_REF_(val);}
-			else {return get<N_ind>(XTAL_REF_(etc));}
+			XTAL_IF0
+			XTAL_0IF (in_v<(0 <= N_ind) and (N_ind < N)>) {return get<N_ind>(XTAL_REF_(etc));}
+			XTAL_0IF (un_v<(0 <= N_ind) and (N_ind < N)>) {return          X(XTAL_REF_(val));}
 		}
 		template <int N_ind>
 		XTAL_VAL_(inline,set)
 		at1(auto &&etc)
 		noexcept -> decltype(auto)
 		{
+			using X = typename fixed<decltype(etc)>::value_type;
+			using U = unstruct_t<X>;
 			return at_<N_ind>(XTAL_REF_(etc),  one);
 		}
 		template <int N_ind>
@@ -100,6 +111,8 @@ struct filter
 		at0(auto &&etc)
 		noexcept -> decltype(auto)
 		{
+			using X = typename fixed<decltype(etc)>::value_type;
+			using U = unstruct_t<X>;
 			return at_<N_ind>(XTAL_REF_(etc), zero);
 		}
 		/*!
@@ -163,11 +176,27 @@ struct filter
 		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (0 == N_ord)
 		XTAL_VAL_(inline,let)
 		method_impl(auto &&x
-		,	auto &&...
+		,	auto &&...oo
 		)	const
 		noexcept -> atom::couple_t<XTAL_ALL_(x)[M_lim]>
 		{
 			return {XTAL_REF_(x)};
+		}
+		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (1 <= N_ord)
+		XTAL_VAL_(inline,let)
+		method_impl(auto &&x
+		,	auto &&...oo
+		)	const
+		noexcept -> atom::couple_t<XTAL_ALL_(x)[M_lim]>
+		requires in_v<fixed_q<decltype(x)> and not atom::diagonal_q<decltype(x)>>
+		{
+			XTAL_TYP_(let) X  = XTAL_ALL_(x);
+			XTAL_TYP_(let) U  = typename fixed<X>::value_type;
+			XTAL_VAL_(let) N  =          fixed<X>::extent();
+			XTAL_TYP_(let) Y  = atom::diagonal_t<U[N]>;
+			XTAL_TYP_(let) X_ = atom::  couple_t<X[N_ord + 1]>;
+			return xtd::qualify_cast<X_>(method_impl<N_ord, N_top, Ns...>
+			      (xtd::qualify_cast<Y >(XTAL_REF_(x)), XTAL_REF_(oo)...));
 		}
 		template <int N_ord=M_ord, int N_top=0, auto ...Ns> requires (1 <= N_ord) and (0 != N_top)
 		XTAL_VAL_(inline,let)
@@ -177,6 +206,7 @@ struct filter
 		,	auto &&...oo
 		)	const
 		noexcept -> atom::couple_t<XTAL_ALL_(x)[M_lim]>
+		requires un_v<fixed_q<decltype(x)> and not atom::diagonal_q<decltype(x)>>
 		{
 			static_assert(N_ord < M_lim);
 			auto constexpr O_lim = N_ord - 0;
@@ -248,17 +278,21 @@ struct filter
 		,	auto &&...oo
 		)	const
 		noexcept -> atom::couple_t<XTAL_ALL_(x)[M_lim]>
+		requires un_v<fixed_q<decltype(x)> and not atom::diagonal_q<decltype(x)>>
 		{
 			static_assert(N_ord < M_lim);
-			using X     = XTAL_ALL_(x);
-			using X_fit = bond::fit<X>;
-			using X_sup = atom::couple_t<X[M_lim]>;
-			using X_sub = atom::couple_t<X[N_ord]>;
-			auto constexpr U_cut_ = cut_e<[] XTAL_1FN_(to) (-X_fit::ratio_f(1, 3))>;
-			auto constexpr X_cut_ = cut_e<[] XTAL_1FN_(to) (-X_fit::diplo_f(0x10))>;
-			auto constexpr X_cut  = cut_f<[] XTAL_1FN_(to) (-X_fit::diplo_f(0x10))>;
+			using X     =  XTAL_ALL_(x);
+			using U     =  typename fixed<decltype(coeffs)>::value_type;
+			using U_fit =  bond::fit<U>;
+			auto constexpr U0     = (U) 0;
+			auto constexpr U1     = (U) 1;
+			auto constexpr U_cut_ = cut_e<[] XTAL_1FN_(to) (-U_fit::ratio_f(1, 3))>;
+			auto constexpr X_cut_ = cut_e<[] XTAL_1FN_(to) (-U_fit::diplo_f(0x10))>;
+			auto constexpr X_cut  = cut_f<[] XTAL_1FN_(to) (-U_fit::diplo_f(0x10))>;
 		//	TODO: Using `X_cut_` fails under `clang/RELEASE`.
 
+			using X_sup = atom::couple_t<X[M_lim]>;
+			using X_sub = atom::couple_t<X[N_ord]>;
 			X_sup valued;
 			auto  values = valued.self(cardinal_constant_t<N_ord>{});// Spanned...
 			auto  memory = S_::template memory<X_sub, X_sub>();
@@ -268,53 +302,57 @@ struct filter
 			U_cut_(u_warp); u_warp *= pade::tangy_f< 1,-1>(u_warp);
 
 		//	Denormalize `slopes` and initialize `valued`:
-			bond::seek_to_e<N_ord>([&] (auto const I)
+			at_<0>(valued) = at_<0>(coeffs);
+			bond::seek_to_e<N_ord>([&] (auto const N)
 			XTAL_0FN -> void {
-				auto &coeff = get<I>(coeffs);
-				auto  slope = get<I>(slopes);
-				slope *= coeff;
-				slope += coeff;
-				if constexpr (0 == I) get<I>(values) = term_f(slope);
-				if constexpr (1 <= I) get<I>(values) = term_f(slope, u_warp, get<I - 1>(values));
+				auto constexpr N0 = N - 0;
+				auto constexpr N1 = N + 1;
+				auto const &coeff = at1<N1>(coeffs);
+				auto const &slope = at0<N1>(slopes);
+				auto       &value = get<N1>(valued) =
+					term_f(term_f(coeff, coeff, slope), u_warp, at_<N0>(valued));
 			});
-			get<N_ord>(valued) = root_f<-1>(term_f(one, u_warp, get<N_ord - 1>(valued)));
+			at_<N_ord>(valued)  = root_f<-1>(XTAL_MOV_(at_<N_ord>(valued)));
+			at_<N_ord>(valued) *= x - X_cut(dot_f(states, values));
 
 		//	Update `valued` by iterating `slopes`:
-			auto constexpr  K_sat = scheme::math::zavalishin::distorted_q<S_>;
-			auto constexpr  K_max = 2 * K_sat;
-			auto constexpr  K_lim = 1 + K_max;
-			bond::seek_to_e<K_lim>([&] (auto const K)
+			auto const       k_fun = distortion_<-1,-1, Ns...>(x, oo...);
+			auto constexpr   K_ord = 2*scheme::math::zavalishin::distorted_q<S_>;
+			bond::seek_to_e<-K_ord>([&] (auto const K)
 			XTAL_0FN -> void {
-				auto &valve = get<N_ord>(valued);
-				if constexpr (0 == K) valve *= X_cut(x - dot_f(values, states));
-				if constexpr (1 <= K) valve  = X_cut(x - dot_f(values, slopes));
-			//	X_cut_(valve);
-				bond::seek_to_e<-N_ord>([&] (auto const I)
+				bond::seek_to_e<-N_ord>([&] (auto const N)
 				XTAL_0FN -> void {
-					auto &value = get<I>(valued) = X_cut(term_f(get<I>(states), get<I + 1>(valued), u_warp));
-					auto &coeff = get<I>(coeffs);
-					auto &slope = get<I>(slopes);
-				//	X_cut_(value);
-					if constexpr (0 == I) slope = XTAL_ALL_(slope){};
-					if constexpr (1 <= I) slope = X_cut(distort_<-1,-2, Ns...>(value, oo...));
-					if constexpr (K <  K_max) {
-						slope *= coeff;
-						slope += coeff;
-					}
+					auto constexpr N0 = N + 0;
+					auto constexpr N1 = N + 1;
+					auto const &coeff = at_<N0>(coeffs);
+					auto       &slope = at_<N0>(slopes);
+					auto const &state = at_<N0>(states);
+					auto       &value = at_<N0>(valued);
+					auto const &valve = at_<N1>(valued);
+					value = X_cut(term_f(state, valve, u_warp));
+					if constexpr (0 == N) slope = coeff;
+					if constexpr (1 <= N) slope = coeff*k_fun.template method<Ns...>(value);
 				});
+				at_<N_ord>(valued) = x - X_cut(dot_f(slopes, values));
 			});
 
 		//	Accumulate `states` and carry distorted `slopes`:
-			auto const &w_warp = u_warp *= two;
-			bond::seek_to_e<-N_ord>([&] (auto const I)
+			bond::seek_to_e<-N_ord>([&] (auto const N)
 			XTAL_0FN -> void {
-				auto const &coeff = get<I + 0>(coeffs);
-				auto const &slope = get<I + 0>(slopes);
-				auto       &state = get<I + 0>(states);
-				auto       &value = get<I + 0>(valued);
-				auto       &valve = get<I + 1>(valued);
-				state += valve*w_warp;
-				if constexpr (1 <= I and 0 < K_max) {valve += coeff*slope*value;}
+				auto constexpr N0 = N + 0;
+				auto constexpr N1 = N + 1;
+				auto const &coeff = at_<N0>(coeffs);
+				auto       &slope = at_<N0>(slopes);
+				auto       &state = at_<N0>(states);
+				auto       &value = at_<N0>(valued);
+				auto       &valve = at_<N1>(valued);
+				value = X_cut(term_f(state, valve, u_warp));
+				state =      -term_f(state, value,   -two) ;
+				if constexpr (K_ord) {
+					if constexpr (0 == N) slope =                                       U0;
+					if constexpr (1 <= N) slope = k_fun.template method<Ns...>(value) - U1;
+					if constexpr (1 <= N) valve = term_f(XTAL_MOV_(valve), value, slope*coeff);
+				}
 			});
 
 		//	values *= coeffs;//TODO: Provide option?

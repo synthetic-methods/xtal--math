@@ -8,4 +8,4 @@ compiler.libcxx=libstdc++
 
 [buildenv]
 CXXFLAGS=-Wno-psabi
-CXX=g++-12
+CXX=g++-14
